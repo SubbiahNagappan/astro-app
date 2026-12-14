@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+body {
+  @apply bg-amber-50 text-stone-800;
+  font-family: ui-sans-serif, system-ui, sans-serif, "Noto Sans Devanagari", "Nirmala UI", "Noto Sans Tamil", "Latha";
+}
+.card { @apply bg-white rounded-xl shadow-sm border border-amber-100 p-4; }
+.btn { @apply bg-orange-700 hover:bg-orange-800 text-white rounded-lg px-4 py-2 font-medium disabled:opacity-50; }
+.input { @apply border border-stone-300 rounded-lg px-3 py-2 w-full bg-white focus:outline-orange-600; }
+.label { @apply text-sm font-medium text-stone-600; }
+table.data { @apply w-full text-sm; }
+table.data th { @apply text-left font-semibold text-stone-600 border-b border-stone-200 py-1 pr-3; }
+table.data td { @apply border-b border-stone-100 py-1 pr-3; }
+
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body { @apply bg-white; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .card { @apply shadow-none border-stone-300 break-inside-avoid; }
+}
