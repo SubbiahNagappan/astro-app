@@ -3,6 +3,7 @@ import { LANGS, useI18n, type Lang } from './i18n'
 import BirthChart from './pages/BirthChart'
 import Matching from './pages/Matching'
 import Panchang from './pages/Panchang'
+import logo from '../public/seyon-astrology-logo.png'
 
 const link = ({ isActive }: { isActive: boolean }) =>
   `px-3 py-2 rounded-lg ${isActive ? 'bg-orange-700 text-white' : 'hover:bg-amber-100'}`
@@ -13,7 +14,9 @@ export default function App() {
     <div className="min-h-screen">
       <header className="bg-white border-b border-amber-200 print:hidden">
         <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-4">
-          <span className="text-xl font-bold text-orange-800">☉ {t('app.title')}</span>
+          <NavLink to="/" className="shrink-0">
+            <img src={logo} alt={t('app.title')} className="h-20 w-auto rounded" />
+          </NavLink>
           <nav className="flex gap-1">
             <NavLink to="/chart" className={link}>{t('nav.chart')}</NavLink>
             <NavLink to="/panchang" className={link}>{t('nav.panchang')}</NavLink>

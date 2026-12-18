@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
-import { api, fmtDate, fmtDeg, type BirthInput, type ChartResponse } from '../api'
+import { api, fmtDate, fmtDeg, fmtLatLon, type BirthInput, type ChartResponse } from '../api'
 import BirthForm from '../components/BirthForm'
 import ChartNorth from '../components/ChartNorth'
 import ChartSouth from '../components/ChartSouth'
 import { useI18n } from '../i18n'
 
 export default function BirthChart() {
-  const { t, term } = useI18n()
+  const { t, term, fmtLongDate } = useI18n()
   const [chart, setChart] = useState<ChartResponse | null>(null)
   const [who, setWho] = useState<BirthInput | null>(null)
   const [busy, setBusy] = useState(false)
@@ -31,6 +31,24 @@ export default function BirthChart() {
     }
   }
 
+  const bd = chart?.birth_details
+  const details: [string, string][] = bd ? [
+    [t('form.name'), bd.name || '—'],
+    [t('chart.dateTime'), `${fmtLongDate(bd.date)}, ${bd.time.slice(0, 5)}`],
+    [t('chart.gender'), bd.gender ? t(bd.gender === 'male' ? 'form.male' : 'form.female') : '—'],
+    [t('chart.lagna'), term.sign(bd.lagna_index)],
+    [t('chart.moonRasi'), term.sign(bd.rasi_index)],
+    [t('chart.star'), t('chart.starPada', { star: term.nakshatra(bd.nakshatra_index), pada: bd.pada })],
+    [`${t('chart.day')} · ${t('chart.dayVedic')}`, term.day(bd.vedic_weekday_index)],
+    [`${t('chart.day')} · ${t('chart.dayCivil')}`, term.day(bd.weekday_index)],
+    [t('panchang.tithi'), `${term.paksha(bd.paksha_index)} ${term.tithi(bd.tithi.number)}`],
+    [t('panchang.yoga'), term.yoga(bd.yoga.number)],
+    [t('panchang.karana'), term.karana(bd.karana.number)],
+    [t('chart.placeCoords'), `${bd.place_name} (${fmtLatLon(bd.latitude, bd.longitude)})`],
+    [t('panchang.sunrise'), bd.sunrise.slice(0, 5)],
+    [t('panchang.sunset'), bd.sunset.slice(0, 5)],
+  ] : []
+
   const cur = chart?.current_dasha_indexes ?? []
   const balance = chart?.dasha_balance_ymd ?? [0, 0, 0]
 
@@ -51,20 +69,20 @@ export default function BirthChart() {
   return (
     <div className="grid lg:grid-cols-[320px_1fr] gap-6 print:block">
       <div className="card h-fit print:hidden">
-        <BirthForm title={t('chart.birthDetails')} onSubmit={calculate} busy={busy} />
+        <BirthForm title={t('chart.birthDetails')} onSubmit={calculate} busy={busy} withGender withAyanamsa />
         {error && <p className="text-red-700 text-sm mt-3">{error}</p>}
       </div>
 
-      {!chart ? (
+      {!chart || !bd ? (
         <div className="card text-stone-500 print:hidden">{t('chart.empty')}</div>
       ) : (
         <div className="space-y-6">
           <div className="card">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
-                <h2 className="text-xl font-semibold">{who?.name || t('chart.defaultTitle')}</h2>
+                <h2 className="text-xl font-semibold">{bd.name || t('chart.defaultTitle')}</h2>
                 <p className="text-sm text-stone-500">
-                  {who?.date} {who?.time} · {who?.place_name} · UTC{chart.utc_offset >= 0 ? '+' : ''}{chart.utc_offset} · {t('chart.ayanamsa')}
+                  UTC{chart.utc_offset >= 0 ? '+' : ''}{chart.utc_offset} · {t('chart.ayanamsa', { name: t(`ayanamsa.${chart.ayanamsa}`), value: fmtDeg(chart.ayanamsa_degrees) })}
                 </p>
               </div>
               <div className="flex items-center gap-2 print:hidden">
@@ -78,6 +96,19 @@ export default function BirthChart() {
                 <button onClick={downloadPdf} className="btn !py-1 text-sm">{t('chart.downloadPdf')}</button>
               </div>
             </div>
+            <dl className="grid sm:grid-cols-2 print:grid-cols-2 gap-x-6 text-sm">
+              {details.map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-4 py-1.5 border-b border-stone-100">
+                  <dt className="text-stone-500">{label}</dt>
+                  <dd className="font-medium text-right">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {bd.vedic_weekday_index !== bd.weekday_index && <p className="mt-3 text-xs text-stone-500">{t('chart.dayNote')}</p>}
+            <p className="mt-1 text-xs text-stone-500">{t('chart.instantNote')}</p>
+          </div>
+
+          <div className="card">
             <div className="grid md:grid-cols-2 print:grid-cols-2 gap-6 justify-items-center">
               <div className="w-full flex flex-col items-center gap-1">
                 {renderChart(chart.rasi, chart.ascendant.sign_index, t('chart.rasi'))}

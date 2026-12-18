@@ -37,6 +37,6 @@ The API returns English names **plus stable indexes and codes** (`planet_index`,
 
 ## Domain notes
 
-- Sidereal zodiac, Lahiri ayanamsa. `timezone` sent to the API is an IANA name; the backend computes the historical UTC offset per date.
+- Sidereal zodiac. Ayanamsa is Lahiri by default; the birth chart can choose from `AYANAMSAS` (`src/api.ts`, mirroring `backend/app/engine.py`). Panchang and matching always use Lahiri. `timezone` sent to the API is an IANA name; the backend computes the historical UTC offset per date.
 - Dates are `YYYY-MM-DD`, times `HH:MM`.
 - PyJHora and Swiss Ephemeris are AGPL-3.0 — relevant if discussing public deployment.

@@ -100,3 +100,45 @@ def test_i18n_codes_match():
     both = client.post("/api/match", json={"boy": {"birth": BIRTH}, "girl": {"birth": {**BIRTH, "date": "1998-03-01"}},
                                            "method": "ashtakoota"}).json()
     assert both["manglik_note_code"] in ("match", "mismatch")
+
+
+def test_birth_details():
+    r = client.post("/api/chart", json={**BIRTH, "name": "Test", "gender": "male"}).json()["birth_details"]
+    assert r["name"] == "Test" and r["gender"] == "male" and r["latitude"] == 13.0878
+    assert r["lagna"] == "Capricorn" and r["rasi"] == "Libra" and r["nakshatra"] == "Swati" and r["pada"] == 1
+    assert r["weekday_index"] == 6 and r["vedic_weekday_index"] == 6  # Saturday, born after sunrise
+    assert r["tithi"]["number"] == 27 and r["paksha_index"] == 1      # Krishna Dwadashi (new moon 10 Dec 1996)
+    assert r["yoga"]["number"] == 5 and r["karana"]["number"] == 53
+    assert r["sunrise"].startswith("06:2") and r["sunset"].startswith("17:3")
+
+
+def test_vedic_day_before_sunrise():
+    r = client.post("/api/chart", json={**BIRTH, "time": "04:00"}).json()["birth_details"]
+    assert r["weekday_index"] == 6 and r["vedic_weekday_index"] == 5  # civil Saturday, vaara still Friday
+    assert client.post("/api/chart", json={**BIRTH, "gender": "x"}).status_code == 422
+
+
+def test_ayanamsa_options():
+    from typing import get_args
+    from app.engine import AYANAMSAS
+    from app.models import Ayanamsa
+    assert set(get_args(Ayanamsa)) == set(AYANAMSAS)
+
+    def sun(r):
+        return next(p for p in r["planets"] if p["name"] == "Sun")["longitude"]
+
+    lahiri = client.post("/api/chart", json=BIRTH).json()
+    assert lahiri["ayanamsa"] == "LAHIRI" and abs(lahiri["ayanamsa_degrees"] - 23.81) < 0.02
+    for mode in AYANAMSAS:
+        r = client.post("/api/chart", json={**BIRTH, "ayanamsa": mode}).json()
+        assert r["ayanamsa"] == mode
+        # A different ayanamsa shifts every sidereal longitude by the difference in ayanamsa.
+        diff = (lahiri["ayanamsa_degrees"] - r["ayanamsa_degrees"])
+        assert abs((sun(r) - sun(lahiri)) - diff) < 0.01, mode
+    raman = client.post("/api/chart", json={**BIRTH, "ayanamsa": "RAMAN"}).json()
+    assert raman["ayanamsa_degrees"] < lahiri["ayanamsa_degrees"] - 1  # Raman is ~1.4 deg smaller
+
+    # The choice must not leak into later requests on the same worker thread.
+    assert abs(sun(client.post("/api/chart", json=BIRTH).json()) - sun(lahiri)) < 1e-6
+    assert client.post("/api/chart", json={**BIRTH, "ayanamsa": "SENTHIL"}).status_code == 422
+    assert client.post("/api/chart", json={**BIRTH, "ayanamsa": "TRUE_CITRA"}).status_code == 422

@@ -1,7 +1,7 @@
 # Jyotish – Vedic astrology web app (MVP)
 
 Birth chart (Rasi/Navamsa, planets, Vimshottari dasha, Manglik), daily Panchang, and marriage
-matching (Ashtakoota 36-guna and Dasa Porutham). Sidereal zodiac, Lahiri ayanamsa.
+matching (Ashtakoota 36-guna and Dasa Porutham). Sidereal zodiac; Lahiri ayanamsa by default, with Raman, KP (Krishnamurti) and Sri Yukteswar selectable for the birth chart (`"ayanamsa"` in the `/api/chart` body).
 
 - **backend/**: FastAPI on [PyJHora](https://github.com/naturalstupid/PyJHora) + Swiss Ephemeris
 - **frontend/**: React + Vite + TypeScript + Tailwind
@@ -29,7 +29,7 @@ Tests: `cd backend; .\.venv\Scripts\python -m pytest`
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/geo/search?q=` | Offline city search (GeoNames DB bundled with PyJHora) |
-| POST | `/api/chart` | `{date, time, latitude, longitude, timezone}` → chart, dasha, Manglik |
+| POST | `/api/chart` | `{name?, gender?, date, time, latitude, longitude, timezone}` → birth details (lagna, rasi, star/pada, vedic + civil day, tithi, yoga, karana at birth, sunrise/sunset), chart, dasha, Manglik |
 | GET | `/api/panchang?date=&latitude=&longitude=&timezone=` | Tithi, nakshatra, yoga, karana with end times; kalams |
 | POST | `/api/match` | `{boy, girl, method}`; each person is birth details or `{nakshatra, pada}` |
 

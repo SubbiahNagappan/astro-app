@@ -3,6 +3,9 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
+# Keep in sync with app.engine.AYANAMSAS (checked by a test).
+Ayanamsa = Literal["LAHIRI", "RAMAN", "KP", "YUKTESHWAR"]
+
 
 class Location(BaseModel):
     latitude: float = Field(ge=-90, le=90)
@@ -13,8 +16,10 @@ class Location(BaseModel):
 
 class BirthInput(Location):
     name: str = ""
+    gender: Optional[Literal["male", "female"]] = None
     date: Date
     time: Time
+    ayanamsa: Ayanamsa = "LAHIRI"
 
 
 class PlanetPosition(BaseModel):
@@ -46,8 +51,45 @@ class Manglik(BaseModel):
     note: str
 
 
+class NamedIndex(BaseModel):
+    name: str
+    number: int  # 1-based (tithi 1..30, yoga 1..27, karana 1..60)
+
+
+class BirthDetails(BaseModel):
+    """Summary of the birth moment: who, where, and the Panchang elements prevailing at the birth instant."""
+    name: str
+    gender: Optional[Literal["male", "female"]]
+    date: Date
+    time: Time
+    place_name: str
+    latitude: float
+    longitude: float
+    timezone: str
+    lagna: str
+    lagna_index: int       # 0 = Aries
+    rasi: str              # Moon sign
+    rasi_index: int
+    nakshatra: str         # Moon nakshatra (janma nakshatra)
+    nakshatra_index: int   # 1..27
+    pada: int
+    weekday: str           # civil day, midnight to midnight
+    weekday_index: int     # 0 = Sunday
+    vedic_weekday: str     # vaara, sunrise to sunrise (differs when born before sunrise)
+    vedic_weekday_index: int
+    paksha: str
+    paksha_index: int      # 0 = Shukla, 1 = Krishna
+    tithi: NamedIndex
+    yoga: NamedIndex
+    karana: NamedIndex
+    sunrise: str           # local HH:MM:SS on the birth date
+    sunset: str
+
+
 class ChartResponse(BaseModel):
-    ayanamsa: str
+    birth_details: BirthDetails
+    ayanamsa: Ayanamsa
+    ayanamsa_degrees: float  # ayanamsa value at the birth instant
     utc_offset: float
     ascendant: PlanetPosition
     planets: list[PlanetPosition]

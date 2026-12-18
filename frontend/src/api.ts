@@ -5,14 +5,22 @@ export interface Place {
   timezone: string
 }
 
+export type Gender = 'male' | 'female'
+
+/** Ayanamsas the backend accepts (app.models.Ayanamsa). */
+export const AYANAMSAS = ['LAHIRI', 'RAMAN', 'KP', 'YUKTESHWAR'] as const
+export type Ayanamsa = (typeof AYANAMSAS)[number]
+
 export interface BirthInput {
   name?: string
+  gender?: Gender
   date: string // YYYY-MM-DD
   time: string // HH:MM
   latitude: number
   longitude: number
   timezone: string
   place_name?: string
+  ayanamsa?: Ayanamsa // default LAHIRI
 }
 
 export interface PlanetPosition {
@@ -44,8 +52,44 @@ export interface Manglik {
   note: string
 }
 
+export interface NamedIndex {
+  name: string
+  number: number // 1-based
+}
+
+export interface BirthDetails {
+  name: string
+  gender: Gender | null
+  date: string
+  time: string // HH:MM:SS
+  place_name: string
+  latitude: number
+  longitude: number
+  timezone: string
+  lagna: string
+  lagna_index: number
+  rasi: string
+  rasi_index: number
+  nakshatra: string
+  nakshatra_index: number
+  pada: number
+  weekday: string
+  weekday_index: number // civil, 0 = Sunday
+  vedic_weekday: string
+  vedic_weekday_index: number // sunrise to sunrise
+  paksha: string
+  paksha_index: number
+  tithi: NamedIndex
+  yoga: NamedIndex
+  karana: NamedIndex
+  sunrise: string // HH:MM:SS
+  sunset: string
+}
+
 export interface ChartResponse {
-  ayanamsa: string
+  birth_details: BirthDetails
+  ayanamsa: Ayanamsa
+  ayanamsa_degrees: number // value at the birth instant
   utc_offset: number
   ascendant: PlanetPosition
   planets: PlanetPosition[]
@@ -162,6 +206,8 @@ export const DEFAULT_PLACE: Place = {
 }
 
 export const fmtDate = (iso: string) => iso.slice(0, 10)
+export const fmtLatLon = (lat: number, lon: number) =>
+  `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? 'E' : 'W'}`
 export const fmtDeg = (d: number) => {
   const deg = Math.floor(d)
   const min = Math.floor((d - deg) * 60)

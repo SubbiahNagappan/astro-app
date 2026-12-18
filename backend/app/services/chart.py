@@ -1,7 +1,8 @@
 from datetime import datetime
 
-from app.engine import ensure_engine, AYANAMSA, NAKSHATRAS, PLANETS, SIGNS, charts, dosha, drik, vimsottari
-from app.models import BirthInput, ChartResponse, DashaPeriod, Manglik, PlanetPosition
+from app.engine import (ensure_engine, DAYS, KARANAS, NAKSHATRAS, PAKSHAS, PLANETS, SIGNS, TITHIS, YOGAS,
+                        charts, dosha, drik, vimsottari)
+from app.models import BirthDetails, BirthInput, ChartResponse, DashaPeriod, Manglik, NamedIndex, PlanetPosition
 from app.services.common import jd_to_local_iso, local_jd, make_place
 
 
@@ -24,7 +25,7 @@ def _sign_grid(positions) -> list[list[str]]:
 
 def planet_positions(b: BirthInput):
     """Raw PyJHora D1 positions plus place/jd, shared with matching."""
-    ensure_engine()
+    ensure_engine(b.ayanamsa)
     place, offset = make_place(b, datetime.combine(b.date, b.time))
     jd = local_jd(b.date, b.time)
     return charts.rasi_chart(jd, place), place, jd, offset
@@ -60,6 +61,27 @@ def _dashas(b: BirthInput, place, now_jd: float):
     return f"{y}y {m}m {d}d", [y, m, d], current, current_idx, mahas
 
 
+def _birth_details(b: BirthInput, place, jd: float, asc: PlanetPosition, moon: PlanetPosition) -> BirthDetails:
+    """Panchang elements at the birth instant (not at sunrise, as a daily Panchang shows)."""
+    tithi = int(drik.tithi(jd, place)[0])
+    yoga = int(drik.yogam(jd, place)[0])
+    karana = int(drik.karana(jd, place)[0])
+    civil, vedic = int(drik.civil_weekday(jd)), int(drik.vaara(jd, place))
+    paksha = 0 if tithi <= 15 else 1
+    return BirthDetails(
+        name=b.name, gender=b.gender, date=b.date, time=b.time, place_name=b.place_name,
+        latitude=b.latitude, longitude=b.longitude, timezone=b.timezone,
+        lagna=asc.sign, lagna_index=asc.sign_index, rasi=moon.sign, rasi_index=moon.sign_index,
+        nakshatra=moon.nakshatra, nakshatra_index=moon.nakshatra_index, pada=moon.pada,
+        weekday=DAYS[civil], weekday_index=civil, vedic_weekday=DAYS[vedic], vedic_weekday_index=vedic,
+        paksha=PAKSHAS[paksha], paksha_index=paksha,
+        tithi=NamedIndex(name=TITHIS[tithi - 1], number=tithi),
+        yoga=NamedIndex(name=YOGAS[yoga - 1], number=yoga),
+        karana=NamedIndex(name=KARANAS[karana - 1], number=karana),
+        sunrise=drik.sunrise(jd, place)[1], sunset=drik.sunset(jd, place)[1],
+    )
+
+
 def birth_chart(b: BirthInput) -> ChartResponse:
     pp, place, jd, offset = planet_positions(b)
     retro = set(drik.planets_in_retrograde(jd, place))
@@ -74,8 +96,10 @@ def birth_chart(b: BirthInput) -> ChartResponse:
     now_jd = local_jd(now.date(), now.time()) - (now_place.timezone - offset) / 24  # birth-offset frame
     balance, balance_ymd, current, current_idx, dashas = _dashas(b, place, now_jd)
 
+    moon = next(p for p in planets if p.planet_index == 1)
     return ChartResponse(
-        ayanamsa=AYANAMSA, utc_offset=offset, ascendant=asc, planets=planets,
+        birth_details=_birth_details(b, place, jd, asc, moon),
+        ayanamsa=b.ayanamsa, ayanamsa_degrees=round(drik.get_ayanamsa_value(jd - offset / 24), 6), utc_offset=offset, ascendant=asc, planets=planets,
         rasi=_sign_grid(pp), navamsa=_sign_grid(d9), navamsa_ascendant_sign=d9[0][1][0],
         dasha_balance=balance, dasha_balance_ymd=balance_ymd, current_dasha=current,
         current_dasha_indexes=current_idx, dashas=dashas, manglik=manglik_of(pp),
