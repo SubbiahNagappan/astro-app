@@ -1,3 +1,0 @@
-- Backend: cd backend; .\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
-- Frontend: cd frontend; npm run dev, then open http://localhost:5173
-- Tests: cd backend; .\.venv\Scripts\python -m pytest
