@@ -142,3 +142,80 @@ def test_ayanamsa_options():
     assert abs(sun(client.post("/api/chart", json=BIRTH).json()) - sun(lahiri)) < 1e-6
     assert client.post("/api/chart", json={**BIRTH, "ayanamsa": "SENTHIL"}).status_code == 422
     assert client.post("/api/chart", json={**BIRTH, "ayanamsa": "TRUE_CITRA"}).status_code == 422
+
+
+def test_kp_lords():
+    from app.engine import utils
+    from app.services.chart import kp_lords
+    # Hand-checked: 0 deg = Ashwini/Ketu/Ketu/Ketu; Ketu's sub spans 0-0.7778 deg, so 1 deg is Ketu/Venus,
+    # and Venus' sub-sub within it starts at 0.7778 + 0.0454 (Ketu's share), so 1 deg is in Venus' sub-sub.
+    assert kp_lords(0).model_dump() == dict(star="Ketu", star_index=8, sub="Ketu", sub_index=8,
+                                            sub_sub="Ketu", sub_sub_index=8)
+    l1 = kp_lords(1)
+    assert (l1.star_index, l1.sub_index, l1.sub_sub_index) == (8, 5, 5)
+    assert kp_lords(359.9999).star == "Mercury"  # Revati
+    # Agrees with PyJHora's own KP calculator across the zodiac.
+    for i in range(3600):
+        lon = i * 0.1 + 0.03
+        _kp_no, star, sub, sub_sub, *_ = list(utils.kp_lords_for_longitude(0, lon).values())[0]
+        k = kp_lords(lon)
+        assert (k.star_index, k.sub_index, k.sub_sub_index) == (star, sub, sub_sub), lon
+
+    r = client.post("/api/chart", json=BIRTH).json()
+    assert r["ascendant"]["kp"]["star_index"] in range(9)
+    for p in r["planets"]:
+        assert p["kp"]["star"] == ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"][
+            (p["nakshatra_index"] - 1) % 9]
+
+
+def test_bhavas():
+    from app.engine import drik
+    from app.services.chart import planet_positions
+    from app.models import BirthInput
+    r = client.post("/api/chart", json=BIRTH).json()
+    bh = r["bhavas"]
+    assert [b["number"] for b in bh] == list(range(1, 13))
+    # Bhava 1 madhya is the lagna; the 10th is the MC; each bhava ends where the next starts.
+    assert abs(bh[0]["mid"]["longitude"] - r["ascendant"]["longitude"]) < 1e-3
+    for i, b in enumerate(bh):
+        assert b["end"]["longitude"] == bh[(i + 1) % 12]["start"]["longitude"]
+        span = (b["end"]["longitude"] - b["start"]["longitude"]) % 360
+        assert 0 < span < 60 and 0 < (b["mid"]["longitude"] - b["start"]["longitude"]) % 360 < span
+    # Every planet in exactly one bhava; opposite bhavas are equal (Sripati is symmetric).
+    assert sorted(i for b in bh for i in b["planet_indexes"]) == list(range(9))
+    for i in range(6):
+        a, o = bh[i], bh[i + 6]
+        assert abs((o["mid"]["longitude"] - a["mid"]["longitude"]) % 360 - 180) < 1e-3
+    # Madhyas agree with PyJHora's Sripati bhava madhyas.
+    pp, place, jd, _ = planet_positions(BirthInput(**BIRTH))
+    for b, m in zip(bh, drik.bhaava_madhya_sripathi(jd, place)):
+        assert abs((b["mid"]["longitude"] - m + 180) % 360 - 180) < 1e-3
+    grid = r["bhava_chart"]
+    assert sum(len(s) for s in grid) == 10 and "Asc" in grid[r["ascendant"]["sign_index"]]
+
+
+def test_vargas():
+    from app.models import BirthInput
+    from app.services.chart import VARGA_FACTORS, vargas
+    vs = vargas(BirthInput(**BIRTH))
+    assert [v.factor for v in vs] == list(VARGA_FACTORS)
+    for v in vs:
+        assert len(v.grid) == 12 and sum(g.count("Asc") for g in v.grid) == 1
+        assert "Asc" in v.grid[v.ascendant_sign] and sum(map(len, v.grid)) == 10
+
+
+def test_chart_pdf():
+    sizes = {}
+    for lang in ("en", "hi", "ta"):
+        for level in ("basic", "detailed"):
+            body = {"birth": {**BIRTH, "name": "Ravi Kumar"}, "level": level, "style": "north" if lang == "hi" else "south",
+                    "lang": lang, "labels": {"chart.rasi": "Rasi (D1)"}}
+            r = client.post("/api/chart/pdf", json=body)
+            assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+            assert r.content.startswith(b"%PDF")
+            assert r.headers["content-disposition"] == f'attachment; filename="Ravi-Kumar-1996-12-07-{level}.pdf"'
+            sizes[lang, level] = len(r.content)
+        assert sizes[lang, "detailed"] > sizes[lang, "basic"]
+    r = client.post("/api/chart/pdf", json={"birth": {**BIRTH, "name": "ரவி"}})
+    assert 'filename="birth-chart-1996-12-07-basic.pdf"' in r.headers["content-disposition"]
+    assert client.post("/api/chart/pdf", json={"birth": BIRTH, "lang": "fr"}).status_code == 422

@@ -69,7 +69,13 @@ export function makeI18n(lang: Lang) {
   const fmtLongDate = (isoDate: string) =>
     new Date(isoDate + 'T12:00').toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
 
-  return { lang, locale, t, tr, term, fmtDateTime, fmtLongDate }
+  /** Raw (uninterpolated) UI strings whose keys start with one of the prefixes, for server-rendered output. */
+  const rawStrings = (prefixes: string[]) =>
+    Object.fromEntries(
+      (Object.keys(en) as UiKey[]).filter((k) => prefixes.some((p) => k.startsWith(p))).map((k) => [k, ui[k] ?? en[k]]),
+    )
+
+  return { lang, locale, t, tr, term, fmtDateTime, fmtLongDate, rawStrings }
 }
 
 export type I18n = ReturnType<typeof makeI18n> & { setLang: (l: Lang) => void }

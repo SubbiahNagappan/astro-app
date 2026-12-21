@@ -1,9 +1,9 @@
 from datetime import date as Date
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 
-from app.models import BirthInput, ChartResponse, Location, MatchInput, MatchResponse, PanchangResponse
-from app.services import chart, geo, matching, panchang
+from app.models import BirthInput, ChartPdfInput, ChartResponse, Location, MatchInput, MatchResponse, PanchangResponse
+from app.services import chart, geo, matching, panchang, pdf
 
 router = APIRouter(prefix="/api")
 
@@ -16,6 +16,13 @@ def geo_search(q: str = Query(min_length=2), limit: int = Query(10, ge=1, le=25)
 @router.post("/chart")
 def birth_chart(body: BirthInput) -> ChartResponse:
     return chart.birth_chart(body)
+
+
+@router.post("/chart/pdf", response_class=Response,
+             responses={200: {"content": {"application/pdf": {}}, "description": "The birth chart as a PDF file"}})
+def birth_chart_pdf(body: ChartPdfInput) -> Response:
+    return Response(content=pdf.render_chart_pdf(body), media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{pdf.pdf_filename(body)}"'})
 
 
 @router.get("/panchang")

@@ -23,6 +23,16 @@ export interface BirthInput {
   ayanamsa?: Ayanamsa // default LAHIRI
 }
 
+/** KP lords of a longitude; indexes are 0 = Sun .. 8 = Ketu. */
+export interface KpLords {
+  star: string
+  star_index: number
+  sub: string
+  sub_index: number
+  sub_sub: string
+  sub_sub_index: number
+}
+
 export interface PlanetPosition {
   name: string
   planet_index: number // 0 = Sun .. 8 = Ketu; -1 = Ascendant
@@ -35,6 +45,25 @@ export interface PlanetPosition {
   pada: number
   house: number
   retrograde: boolean
+  kp: KpLords
+}
+
+/** A point on the ecliptic (sidereal); sign_index 0 = Aries. */
+export interface BhavaPoint {
+  longitude: number
+  sign: string
+  sign_index: number
+  degree: number
+}
+
+/** One Sripati Bhava Chalit house: sandhi -> madhya -> sandhi. */
+export interface Bhava {
+  number: number // 1..12
+  start: BhavaPoint
+  mid: BhavaPoint
+  end: BhavaPoint
+  planets: string[]
+  planet_indexes: number[] // 0 = Sun .. 8 = Ketu
 }
 
 export interface DashaPeriod {
@@ -96,6 +125,8 @@ export interface ChartResponse {
   rasi: string[][]
   navamsa: string[][]
   navamsa_ascendant_sign: number
+  bhavas: Bhava[]
+  bhava_chart: string[][] // bhava n's occupants in the n-th sign from lagna
   dasha_balance: string
   dasha_balance_ymd: [number, number, number]
   current_dasha: string
@@ -171,7 +202,16 @@ export interface MatchResponse {
   manglik_note_code: 'match' | 'mismatch' | null
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export interface ChartPdfInput {
+  birth: BirthInput
+  level: 'basic' | 'detailed'
+  style: 'south' | 'north'
+  lang: 'en' | 'hi' | 'ta'
+  /** Translated UI strings keyed like the i18n keys; the backend fills {var} placeholders itself. */
+  labels: Record<string, string>
+}
+
+async function send(path: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(path, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
@@ -184,12 +224,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch { /* keep status text */ }
     throw new Error(msg)
   }
-  return res.json() as Promise<T>
+  return res
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await send(path, init)).json() as Promise<T>
 }
 
 export const api = {
   searchPlaces: (q: string) => request<Place[]>(`/api/geo/search?q=${encodeURIComponent(q)}`),
   chart: (b: BirthInput) => request<ChartResponse>('/api/chart', { method: 'POST', body: JSON.stringify(b) }),
+  chartPdf: async (body: ChartPdfInput) =>
+    (await send('/api/chart/pdf', { method: 'POST', body: JSON.stringify(body) })).blob(),
   panchang: (date: string, p: Place) =>
     request<PanchangResponse>(
       `/api/panchang?${new URLSearchParams({

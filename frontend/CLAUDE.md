@@ -32,7 +32,8 @@ The API returns English names **plus stable indexes and codes** (`planet_index`,
 - `tr(key, fallback)` — for keys built from API codes (e.g. `` tr(`verdict.${code}`, englishText) ``); falls back to the API's English text if the key doesn't exist.
 - `term.*` — astrology terms by index from `src/i18n/terms/<lang>.json`. Note nakshatra/tithi/yoga/karana are **1-based** (like the API); planets/signs/days are 0-based. `term.gridShort(name)` maps English grid entries ("Sun", "Asc") to localized abbreviations.
 - `terms/*.json` are **generated** from PyJHora's language files — don't hand-edit; regenerate with `cd ../backend; .\.venv\Scripts\python scripts\export_terms.py`.
-- Adding a language: add its code to `LANGS` in `../backend/scripts/export_terms.py` and in `src/i18n/index.ts` (type `Lang`, `LANGS`, `UI`, `TERMS`), rerun the export, and add `ui/<code>.ts`.
+- The birth chart PDFs are rendered by the backend (`POST /api/chart/pdf`, `../backend/app/services/pdf.py`). The page sends the raw UI strings it needs (`rawStrings(PDF_LABEL_PREFIXES)` in `pages/BirthChart.tsx`), and the backend fills the `{var}` placeholders and takes astrology terms from PyJHora (`app/services/terms.py`). A new label used in the PDF must match one of those prefixes.
+- Adding a language: add its code to `LANGS` in `../backend/app/services/terms.py` and to the `lang` Literal in `ChartPdfInput` (`../backend/app/models.py`), and in `src/i18n/index.ts` (type `Lang`, `LANGS`, `UI`, `TERMS`), rerun the export, and add `ui/<code>.ts`.
 - Hindi/Tamil UI text is a machine-assisted draft pending native-speaker review.
 
 ## Domain notes

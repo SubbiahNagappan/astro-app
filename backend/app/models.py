@@ -22,6 +22,16 @@ class BirthInput(Location):
     ayanamsa: Ayanamsa = "LAHIRI"
 
 
+class KpLords(BaseModel):
+    """KP (Krishnamurti) lords of a longitude: nakshatra lord, then its Vimshottari sub and sub-sub divisions."""
+    star: str
+    star_index: int     # 0 = Sun .. 8 = Ketu
+    sub: str
+    sub_index: int
+    sub_sub: str
+    sub_sub_index: int
+
+
 class PlanetPosition(BaseModel):
     name: str
     planet_index: int = -1  # 0 = Sun .. 8 = Ketu; -1 = Ascendant
@@ -34,6 +44,24 @@ class PlanetPosition(BaseModel):
     pada: int
     house: int  # whole-sign house from lagna, 1..12
     retrograde: bool = False
+    kp: KpLords
+
+
+class BhavaPoint(BaseModel):
+    longitude: float  # sidereal 0..360
+    sign: str
+    sign_index: int   # 0 = Aries
+    degree: float     # degrees within the sign
+
+
+class Bhava(BaseModel):
+    """One house of the Sripati Bhava Chalit: from the sandhi before it, through its madhya (cusp), to the next sandhi."""
+    number: int  # 1..12
+    start: BhavaPoint
+    mid: BhavaPoint
+    end: BhavaPoint
+    planets: list[str]          # occupants, English names
+    planet_indexes: list[int]   # 0 = Sun .. 8 = Ketu
 
 
 class DashaPeriod(BaseModel):
@@ -96,12 +124,29 @@ class ChartResponse(BaseModel):
     rasi: list[list[str]]      # 12 signs (Aries..Pisces), occupants; "Asc" marks lagna
     navamsa: list[list[str]]
     navamsa_ascendant_sign: int
+    bhavas: list[Bhava]        # Sripati Bhava Chalit, houses 1..12
+    bhava_chart: list[list[str]]  # bhava n drawn in the n-th sign from lagna, like the rasi grid
     dasha_balance: str
     dasha_balance_ymd: list[int]  # [years, months, days]
     current_dasha: str
     current_dasha_indexes: list[int]  # [maha lord, antara lord], empty if unknown
     dashas: list[DashaPeriod]
     manglik: Manglik
+
+
+class Varga(BaseModel):
+    """A divisional chart (D-n): occupants per sign like the rasi grid; "Asc" marks its lagna."""
+    factor: int
+    grid: list[list[str]]
+    ascendant_sign: int  # 0 = Aries
+
+
+class ChartPdfInput(BaseModel):
+    birth: BirthInput
+    level: Literal["basic", "detailed"] = "basic"
+    style: Literal["south", "north"] = "south"
+    lang: Literal["en", "hi", "ta"] = "en"
+    labels: dict[str, str] = {}  # translated UI strings from the frontend, keyed like its i18n keys
 
 
 class TimedElement(BaseModel):

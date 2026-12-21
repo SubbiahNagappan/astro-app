@@ -5,3 +5,5 @@ pyswisseph==2.10.3.2
 timezonefinder
 pytest
 httpx
+fpdf2
+uharfbuzz
