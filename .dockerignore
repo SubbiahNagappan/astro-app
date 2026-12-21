@@ -1,0 +1,5 @@
+# For the web image (context = repo root); the api image uses backend/.dockerignore.
+.git
+backend
+**/node_modules
+frontend/dist

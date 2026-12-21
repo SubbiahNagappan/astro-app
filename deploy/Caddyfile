@@ -1,0 +1,22 @@
+# SITE_ADDRESS is set in docker-compose.yml: ":80" serves plain HTTP on the server's IP;
+# "example.in, www.example.in" serves those domains with automatic Let's Encrypt HTTPS.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle /health {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv
+		# Hashed build assets never change; index.html must always be fresh.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		# Single-page app: /chart, /download/<token>, /terms ... all load index.html.
+		try_files {path} /index.html
+		file_server
+	}
+}

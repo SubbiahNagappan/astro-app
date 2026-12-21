@@ -9,6 +9,9 @@ import {
   PDF_LABEL_PREFIXES, PaymentCancelled, covers, findPurchase, forgetPurchase, payFor, saveBlob, saveEmail, type Purchase,
 } from '../payments'
 
+// PDF downloads (and payments) are hidden for the free-preview launch; set to true to bring them back.
+const SHOW_PDF_DOWNLOADS = false
+
 export default function BirthChart() {
   const { lang, t, term, fmtLongDate, rawStrings } = useI18n()
   const [chart, setChart] = useState<ChartResponse | null>(null)
@@ -166,7 +169,7 @@ export default function BirthChart() {
                     </button>
                   ))}
                 </div>
-                {(['basic', 'detailed'] as const).map((level) => (
+                {SHOW_PDF_DOWNLOADS && (['basic', 'detailed'] as const).map((level) => (
                   <button key={level} onClick={() => onPdfClick(level)} disabled={pdfBusy !== null} className="btn !py-1 text-sm disabled:opacity-60">
                     {pdfButtonLabel(level)}
                   </button>
@@ -209,7 +212,7 @@ export default function BirthChart() {
             </p>
           </div>
 
-          {paid && purchase && (
+          {SHOW_PDF_DOWNLOADS && paid && purchase && (
             <p className="text-xs text-stone-500 -mt-4">
               {t('pay.owned', { level: t(purchase.level === 'basic' ? 'pay.levelBasic' : 'pay.levelDetailed') })}
             </p>

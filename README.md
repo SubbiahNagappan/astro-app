@@ -69,6 +69,39 @@ A purchase is tied to the chart's birth details (name, gender, date, time, place
 - Razorpay requires Terms, Privacy, Refund and Contact pages: `frontend/src/pages/Policies.tsx` has placeholder text
   and contact details to replace before going live.
 
+## Deploy (AWS Lightsail + Docker)
+One small server runs two containers (`docker-compose.yml`): `api` (FastAPI, `backend/Dockerfile`) and `web`
+(Caddy, `deploy/web.Dockerfile`), which serves the built frontend, proxies `/api` to the backend, and gets HTTPS
+certificates from Let's Encrypt automatically. The orders DB lives in `backend/data/` on the host, so rebuilds keep it.
+
+1. **Create the instance**: Lightsail → Create instance → region Mumbai (`ap-south-1`) → Linux/Unix → OS only →
+   Ubuntu 24.04 LTS → the 512 MB RAM plan is enough to run it (the API uses ~120 MB, Caddy ~30 MB), but the swap
+   file below is **required**: the first `docker compose up --build` (npm build + compiling pyswisseph) needs more
+   than 512 MB. Move to the 1 GB plan if `docker stats` shows memory near the limit under real traffic.
+2. **Networking tab**: create a **static IP** and attach it. In IPv4 Firewall, add HTTPS (443); SSH (22) and HTTP (80) are open by default.
+3. **Connect** (browser SSH button, or `ssh -i <key>.pem ubuntu@<static-ip>`), then:
+   ```sh
+   sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   curl -fsSL https://get.docker.com | sudo sh && sudo usermod -aG docker ubuntu   # log out and back in
+   git clone https://github.com/SubbiahNagappan/astro-app.git && cd astro-app
+   cp backend/.env.example backend/.env && nano backend/.env     # see below
+   docker compose up -d --build                                  # first build takes several minutes
+   ```
+   Open `http://<static-ip>/`; `curl http://<static-ip>/health` should return `{"status":"ok"}`.
+4. **Domain + HTTPS**: at your registrar add `A` records for `@` and `www` pointing to the static IP. When they resolve
+   (`nslookup <domain>`), create `.env` next to `docker-compose.yml` with `SITE_ADDRESS=example.in, www.example.in`
+   and run `docker compose up -d`. Caddy gets the certificates and redirects HTTP to HTTPS.
+5. **`backend/.env` on the server** (never committed): `PUBLIC_BASE_URL=https://<domain>`; keep `PAYMENTS_ENABLED=false`
+   for the free preview. For paid PDFs later: Razorpay keys, webhook `https://<domain>/api/webhooks/razorpay`, SMTP
+   settings (see "Paid PDF downloads"). After editing it: `docker compose up -d`.
+6. **Backups**: `crontab -e` and add
+   `15 3 * * * cd /home/ubuntu/astro-app && sh deploy/backup.sh >> backups/backup.log 2>&1`
+   (keeps 14 daily copies of the orders DB in `backups/`). Also turn on automatic snapshots on the instance's Snapshots tab.
+
+**Update** after pushing to GitHub: `cd astro-app && git pull && docker compose up -d --build`.
+**Logs**: `docker compose logs -f api` (or `web`). **Status**: `docker compose ps`; memory: `docker stats`.
+
 ## Languages
 English, Hindi and Tamil, chosen from the header (saved in the browser). The API keeps returning English names
 plus stable indexes and codes (`planet_index`, `verdict_code`, ...), and the frontend translates them.
