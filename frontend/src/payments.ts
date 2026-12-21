@@ -41,8 +41,10 @@ export function loadRazorpay(): Promise<void> {
   return loading
 }
 
-/** Create an order, take payment in Razorpay Checkout, verify it on the server and remember the purchase. */
-export async function payFor(input: OrderCreateInput, sellerName: string, description: string): Promise<OrderInfo> {
+/** Create an order, take payment in Razorpay Checkout, verify it on the server and remember the purchase.
+ *  Checkout lists UPI first (block titled `upiLabel`); cards, netbanking and wallets follow. */
+export async function payFor(input: OrderCreateInput, sellerName: string, description: string,
+  upiLabel = 'Pay using UPI'): Promise<OrderInfo> {
   const [, order] = await Promise.all([loadRazorpay(), api.createOrder(input)])
   const response = await new Promise<RazorpayResponse>((resolve, reject) => {
     const rzp = new window.Razorpay!({
@@ -54,6 +56,13 @@ export async function payFor(input: OrderCreateInput, sellerName: string, descri
       description,
       prefill: { email: input.email, name: input.birth.name ?? '' },
       theme: { color: '#c2410c' },
+      config: {
+        display: {
+          blocks: { upi: { name: upiLabel, instruments: [{ method: 'upi' }] } },
+          sequence: ['block.upi'],
+          preferences: { show_default_blocks: true },
+        },
+      },
       handler: resolve,
       modal: { ondismiss: () => reject(new PaymentCancelled('Payment cancelled')) },
     })

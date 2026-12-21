@@ -92,6 +92,7 @@ export default function BirthChart() {
         },
         pricing.seller_name,
         t(level === 'basic' ? 'pay.titleBasic' : upgrading ? 'pay.titleUpgrade' : 'pay.titleDetailed'),
+        t('pay.upiBlock'),
       )
       setPurchase(findPurchase(who))
       setBuying(null)

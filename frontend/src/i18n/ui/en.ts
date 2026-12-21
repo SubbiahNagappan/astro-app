@@ -184,6 +184,7 @@ const en = {
   'pay.emailNote': 'We e-mail you the PDF and a link to download it again for 30 days.',
   'pay.cancel': 'Cancel',
   'pay.payNow': 'Pay {amount}',
+  'pay.upiBlock': 'Pay using UPI',
   'pay.processing': 'Processing…',
   'pay.secure': 'Secure payment by Razorpay: UPI, cards, netbanking and wallets.',
   'pay.owned': 'You have bought the {level} PDF for this chart; download it again any time.',

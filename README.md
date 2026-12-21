@@ -52,6 +52,15 @@ A purchase is tied to the chart's birth details (name, gender, date, time, place
   Add a webhook to `https://<host>/api/webhooks/razorpay` for `order.paid` and `payment.captured` with a secret in
   `RAZORPAY_WEBHOOK_SECRET`. The webhook covers buyers who close the tab before Checkout returns. Locally, expose the
   backend with `ngrok http 8000`. Test payments: UPI `success@razorpay` or Razorpay's test cards.
+- UPI: Checkout lists UPI first (`config.display` in `frontend/src/payments.ts`); cards, netbanking and wallets follow.
+  In the dashboard set Account & Settings → Payment Capture to **Automatic**, or UPI payments stay "authorized" and
+  are auto-refunded. In test mode use the UPI ID flow (`success@razorpay` / `failure@razorpay`); the test QR can't be
+  paid from a real UPI app.
+- Test and Live mode have separate keys **and separate webhooks** (each with its own secret). `GET /api/pricing`
+  shows the `key_id` in use (`rzp_test_` vs `rzp_live_`).
+- Before going live: once KYC is approved, deploy with live keys, set `PRICE_BASIC_PAISE=100` (₹1), pay with your own
+  UPI app (QR/intent on mobile and UPI ID), check the PDF, e-mail, `paid` order and webhook log, then refund it in the
+  dashboard and restore the prices.
 - E-mail: any SMTP server (`SMTP_HOST`, port 587 STARTTLS or 465 SSL, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`);
   `PUBLIC_BASE_URL` is the frontend URL used in the link. Without `SMTP_HOST` no e-mail is sent.
 - GST: prices are GST-inclusive. Set `SELLER_GSTIN` once registered and receipts show the GSTIN and the 18% breakdown;

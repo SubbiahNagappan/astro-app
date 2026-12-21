@@ -185,6 +185,7 @@ const hi: UiStrings = {
   'pay.emailNote': 'हम आपको PDF और 30 दिनों तक दोबारा डाउनलोड करने का लिंक ई-मेल करेंगे।',
   'pay.cancel': 'रद्द करें',
   'pay.payNow': '{amount} भुगतान करें',
+  'pay.upiBlock': 'UPI से भुगतान करें',
   'pay.processing': 'प्रक्रिया जारी…',
   'pay.secure': 'Razorpay द्वारा सुरक्षित भुगतान: UPI, कार्ड, नेटबैंकिंग और वॉलेट।',
   'pay.owned': 'आपने इस कुंडली का {level} PDF खरीदा है; इसे कभी भी फिर से डाउनलोड करें।',
