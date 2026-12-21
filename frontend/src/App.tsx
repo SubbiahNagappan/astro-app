@@ -1,8 +1,10 @@
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { LANGS, useI18n, type Lang } from './i18n'
 import BirthChart from './pages/BirthChart'
+import Download from './pages/Download'
 import Matching from './pages/Matching'
 import Panchang from './pages/Panchang'
+import Policies from './pages/Policies'
 import logo from '../public/seyon-astrology-logo.png'
 
 const link = ({ isActive }: { isActive: boolean }) =>
@@ -38,10 +40,21 @@ export default function App() {
           <Route path="/chart" element={<BirthChart />} />
           <Route path="/panchang" element={<Panchang />} />
           <Route path="/matching" element={<Matching />} />
+          <Route path="/download/:token" element={<Download />} />
+          <Route path="/terms" element={<Policies page="terms" />} />
+          <Route path="/privacy" element={<Policies page="privacy" />} />
+          <Route path="/refunds" element={<Policies page="refunds" />} />
+          <Route path="/contact" element={<Policies page="contact" />} />
         </Routes>
       </main>
-      <footer className="text-center text-xs text-stone-500 pb-6">
-        {t('app.footer')}
+      <footer className="text-center text-xs text-stone-500 pb-6 space-y-2 print:hidden">
+        <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+          <Link to="/terms" className="hover:underline">{t('footer.terms')}</Link>
+          <Link to="/privacy" className="hover:underline">{t('footer.privacy')}</Link>
+          <Link to="/refunds" className="hover:underline">{t('footer.refunds')}</Link>
+          <Link to="/contact" className="hover:underline">{t('footer.contact')}</Link>
+        </nav>
+        <p>{t('app.footer')}</p>
       </footer>
     </div>
   )

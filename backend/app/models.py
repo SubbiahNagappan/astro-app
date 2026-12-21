@@ -147,6 +147,51 @@ class ChartPdfInput(BaseModel):
     style: Literal["south", "north"] = "south"
     lang: Literal["en", "hi", "ta"] = "en"
     labels: dict[str, str] = {}  # translated UI strings from the frontend, keyed like its i18n keys
+    token: Optional[str] = None  # paid order token; required when payments are enabled
+
+
+class Pricing(BaseModel):
+    enabled: bool
+    currency: Literal["INR"] = "INR"
+    basic: int     # paise
+    detailed: int  # paise
+    key_id: str
+    seller_name: str
+
+
+class OrderCreateInput(BaseModel):
+    birth: BirthInput
+    level: Literal["basic", "detailed"]
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=254)
+    lang: Literal["en", "hi", "ta"] = "en"
+    style: Literal["south", "north"] = "south"
+    labels: dict[str, str] = {}
+    upgrade_of: Optional[str] = None  # token of a paid basic order of the same chart
+
+
+class OrderCreated(BaseModel):
+    token: str
+    rzp_order_id: str
+    amount: int  # paise
+    currency: Literal["INR"] = "INR"
+    key_id: str
+
+
+class OrderVerifyInput(BaseModel):
+    rzp_order_id: str
+    rzp_payment_id: str
+    rzp_signature: str
+
+
+class OrderInfo(BaseModel):
+    token: str
+    status: Literal["created", "paid", "failed", "expired"]
+    level: Literal["basic", "detailed"]
+    amount: int  # paise
+    birth: BirthInput
+    email: str
+    paid_at: Optional[str] = None
+    expires_at: Optional[str] = None
 
 
 class TimedElement(BaseModel):

@@ -1,15 +1,13 @@
-import { useMemo, useState } from 'react'
-import { api, fmtDeg, fmtLatLon, type BirthInput, type ChartPdfInput, type ChartResponse } from '../api'
+import { useEffect, useMemo, useState } from 'react'
+import { api, fmtDeg, fmtInr, fmtLatLon, type BirthInput, type ChartResponse, type PdfLevel, type Pricing } from '../api'
 import BirthForm from '../components/BirthForm'
+import BuyDialog from '../components/BuyDialog'
 import ChartNorth from '../components/ChartNorth'
 import ChartSouth from '../components/ChartSouth'
 import { useI18n } from '../i18n'
-
-// UI strings the server-rendered PDF needs (it fills the {var} placeholders itself).
-const PDF_LABEL_PREFIXES = ['app.title', 'chart.', 'form.name', 'form.male', 'form.female', 'ayanamsa.', 'manglik.',
-  'varga.', 'panchang.tithi', 'panchang.yoga', 'panchang.karana', 'panchang.sunrise', 'panchang.sunset']
-
-type PdfLevel = ChartPdfInput['level']
+import {
+  PDF_LABEL_PREFIXES, PaymentCancelled, covers, findPurchase, forgetPurchase, payFor, saveBlob, saveEmail, type Purchase,
+} from '../payments'
 
 export default function BirthChart() {
   const { lang, t, term, fmtLongDate, rawStrings } = useI18n()
@@ -19,6 +17,17 @@ export default function BirthChart() {
   const [pdfBusy, setPdfBusy] = useState<PdfLevel | null>(null)
   const [error, setError] = useState('')
   const [style, setStyle] = useState<'south' | 'north'>('south')
+  const [pricing, setPricing] = useState<Pricing | null>(null)
+  const [purchase, setPurchase] = useState<Purchase | null>(null)
+  const [buying, setBuying] = useState<PdfLevel | null>(null)
+  const [payBusy, setPayBusy] = useState(false)
+  const [payError, setPayError] = useState('')
+
+  useEffect(() => {
+    api.pricing().then(setPricing).catch(() => setPricing(null))
+  }, [])
+
+  const paid = !!pricing?.enabled
 
   const retro = useMemo(() => new Set(chart?.planets.filter((p) => p.retrograde).map((p) => p.name)), [chart])
 
@@ -28,6 +37,7 @@ export default function BirthChart() {
     try {
       setChart(await api.chart(b))
       setWho(b)
+      setPurchase(findPurchase(b))
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -35,25 +45,71 @@ export default function BirthChart() {
     }
   }
 
-  const downloadPdf = async (level: PdfLevel) => {
+  const downloadPdf = async (level: PdfLevel, token?: string) => {
     if (!who) return
     setPdfBusy(level)
     setError('')
     try {
-      const blob = await api.chartPdf({ birth: who, level, style, lang, labels: rawStrings(PDF_LABEL_PREFIXES) })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `${who.name || t('chart.defaultTitle')} - ${who.date} - ${level}.pdf`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      const blob = await api.chartPdf({ birth: who, level, style, lang, labels: rawStrings(PDF_LABEL_PREFIXES), token })
+      saveBlob(blob, `${who.name || t('chart.defaultTitle')} - ${who.date} - ${level}.pdf`)
     } catch (e) {
       setError((e as Error).message)
+      if (token) {
+        // The remembered order may have expired: forget it so the buttons offer to buy again.
+        const order = await api.getOrder(token).catch(() => null)
+        if (order?.status !== 'paid') {
+          forgetPurchase(who)
+          setPurchase(null)
+        }
+      }
     } finally {
       setPdfBusy(null)
     }
+  }
+
+  const upgrading = purchase?.level === 'basic'
+  const priceOf = (level: PdfLevel) =>
+    !pricing ? 0 : level === 'basic' ? pricing.basic : upgrading ? pricing.detailed - pricing.basic : pricing.detailed
+
+  const onPdfClick = (level: PdfLevel) => {
+    if (!paid) return downloadPdf(level)
+    if (covers(purchase, level)) return downloadPdf(level, purchase!.token)
+    setPayError('')
+    setBuying(level)
+  }
+
+  const pay = async (email: string) => {
+    if (!who || !buying || !pricing) return
+    const level = buying
+    setPayBusy(true)
+    setPayError('')
+    saveEmail(email)
+    try {
+      const order = await payFor(
+        {
+          birth: who, level, email, lang, style, labels: rawStrings(PDF_LABEL_PREFIXES),
+          upgrade_of: level === 'detailed' && upgrading ? purchase!.token : undefined,
+        },
+        pricing.seller_name,
+        t(level === 'basic' ? 'pay.titleBasic' : upgrading ? 'pay.titleUpgrade' : 'pay.titleDetailed'),
+      )
+      setPurchase(findPurchase(who))
+      setBuying(null)
+      await downloadPdf(level, order.token)
+    } catch (e) {
+      if (!(e instanceof PaymentCancelled)) setPayError((e as Error).message)
+    } finally {
+      setPayBusy(false)
+    }
+  }
+
+  const pdfButtonLabel = (level: PdfLevel) => {
+    if (pdfBusy === level) return t('chart.downloading')
+    const download = t(level === 'basic' ? 'chart.downloadBasic' : 'chart.downloadDetailed')
+    if (!paid || covers(purchase, level)) return download
+    const price = fmtInr(priceOf(level))
+    if (level === 'basic') return t('pay.buyBasic', { price })
+    return t(upgrading ? 'pay.upgradeDetailed' : 'pay.buyDetailed', { price })
   }
 
   const bd = chart?.birth_details
@@ -110,8 +166,8 @@ export default function BirthChart() {
                   ))}
                 </div>
                 {(['basic', 'detailed'] as const).map((level) => (
-                  <button key={level} onClick={() => downloadPdf(level)} disabled={pdfBusy !== null} className="btn !py-1 text-sm disabled:opacity-60">
-                    {pdfBusy === level ? t('chart.downloading') : t(level === 'basic' ? 'chart.downloadBasic' : 'chart.downloadDetailed')}
+                  <button key={level} onClick={() => onPdfClick(level)} disabled={pdfBusy !== null} className="btn !py-1 text-sm disabled:opacity-60">
+                    {pdfButtonLabel(level)}
                   </button>
                 ))}
               </div>
@@ -152,6 +208,12 @@ export default function BirthChart() {
             </p>
           </div>
 
+          {paid && purchase && (
+            <p className="text-xs text-stone-500 -mt-4">
+              {t('pay.owned', { level: t(purchase.level === 'basic' ? 'pay.levelBasic' : 'pay.levelDetailed') })}
+            </p>
+          )}
+
           <div className="card overflow-x-auto">
             <h3 className="font-semibold mb-2">{t('chart.positions')}</h3>
             <table className="data">
@@ -179,6 +241,17 @@ export default function BirthChart() {
             </table>
           </div>
         </div>
+      )}
+      {buying && pricing && (
+        <BuyDialog
+          level={buying}
+          amount={priceOf(buying)}
+          upgrade={buying === 'detailed' && upgrading}
+          busy={payBusy}
+          error={payError}
+          onPay={pay}
+          onClose={() => setBuying(null)}
+        />
       )}
     </div>
   )

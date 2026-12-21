@@ -209,6 +209,48 @@ export interface ChartPdfInput {
   lang: 'en' | 'hi' | 'ta'
   /** Translated UI strings keyed like the i18n keys; the backend fills {var} placeholders itself. */
   labels: Record<string, string>
+  /** Paid order token; required when payments are enabled. */
+  token?: string
+}
+
+export type PdfLevel = ChartPdfInput['level']
+
+export interface Pricing {
+  enabled: boolean
+  currency: 'INR'
+  basic: number // paise
+  detailed: number // paise
+  key_id: string
+  seller_name: string
+}
+
+export interface OrderCreateInput {
+  birth: BirthInput
+  level: PdfLevel
+  email: string
+  lang: ChartPdfInput['lang']
+  style: ChartPdfInput['style']
+  labels: Record<string, string>
+  upgrade_of?: string // token of a paid basic order of the same chart
+}
+
+export interface OrderCreated {
+  token: string
+  rzp_order_id: string
+  amount: number // paise
+  currency: 'INR'
+  key_id: string
+}
+
+export interface OrderInfo {
+  token: string
+  status: 'created' | 'paid' | 'failed' | 'expired'
+  level: PdfLevel
+  amount: number // paise
+  birth: BirthInput
+  email: string
+  paid_at: string | null
+  expires_at: string | null
 }
 
 async function send(path: string, init?: RequestInit): Promise<Response> {
@@ -236,6 +278,14 @@ export const api = {
   chart: (b: BirthInput) => request<ChartResponse>('/api/chart', { method: 'POST', body: JSON.stringify(b) }),
   chartPdf: async (body: ChartPdfInput) =>
     (await send('/api/chart/pdf', { method: 'POST', body: JSON.stringify(body) })).blob(),
+  pricing: () => request<Pricing>('/api/pricing'),
+  createOrder: (b: OrderCreateInput) =>
+    request<OrderCreated>('/api/orders', { method: 'POST', body: JSON.stringify(b) }),
+  verifyOrder: (rzp_order_id: string, rzp_payment_id: string, rzp_signature: string) =>
+    request<OrderInfo>('/api/orders/verify', {
+      method: 'POST', body: JSON.stringify({ rzp_order_id, rzp_payment_id, rzp_signature }),
+    }),
+  getOrder: (token: string) => request<OrderInfo>(`/api/orders/${encodeURIComponent(token)}`),
   panchang: (date: string, p: Place) =>
     request<PanchangResponse>(
       `/api/panchang?${new URLSearchParams({
@@ -250,6 +300,10 @@ export const api = {
 export const DEFAULT_PLACE: Place = {
   name: 'Chennai, Tamil Nadu, India', latitude: 13.08784, longitude: 80.27847, timezone: 'Asia/Kolkata',
 }
+
+/** Paise -> "₹99" (or "₹99.50"). */
+export const fmtInr = (paise: number) =>
+  `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: paise % 100 ? 2 : 0, minimumFractionDigits: paise % 100 ? 2 : 0 })}`
 
 export const fmtDate = (iso: string) => iso.slice(0, 10)
 export const fmtLatLon = (lat: number, lon: number) =>

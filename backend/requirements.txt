@@ -7,3 +7,4 @@ pytest
 httpx
 fpdf2
 uharfbuzz
+python-dotenv

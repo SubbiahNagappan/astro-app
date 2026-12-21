@@ -31,8 +31,34 @@ Tests: `cd backend; .\.venv\Scripts\python -m pytest`
 | GET | `/api/geo/search?q=` | Offline city search (GeoNames DB bundled with PyJHora) |
 | POST | `/api/chart` | `{name?, gender?, date, time, latitude, longitude, timezone}` → birth details (lagna, rasi, star/pada, vedic + civil day, tithi, yoga, karana at birth, sunrise/sunset), chart, dasha, Manglik |
 | POST | `/api/chart/pdf` | `{birth, level: basic\|detailed, style: south\|north, lang: en\|hi\|ta, labels}` → PDF download. Basic = birth details, Rasi/Navamsa, first-dasa balance, planet positions; detailed adds KP lords, Bhava, D2/D3/D4/D7/D10/D12/D60 and the full Vimshottari. `labels` are the frontend's translated UI strings. Rendered with fpdf2 + HarfBuzz using bundled Noto fonts (OFL, `backend/app/assets/fonts`) |
+| GET | `/api/pricing` | `{enabled, currency, basic, detailed, key_id, seller_name}`; prices in paise |
+| POST | `/api/orders` | `{birth, level, email, lang, style, labels, upgrade_of?}` → creates a Razorpay order; price is set server-side (upgrade from a paid basic order of the same chart = the difference) |
+| POST | `/api/orders/verify` | `{rzp_order_id, rzp_payment_id, rzp_signature}` from Checkout → marks the order paid and e-mails the PDF |
+| GET | `/api/orders/{token}` | Order status, level, birth details and expiry (used by the `/download/<token>` page) |
+| POST | `/api/webhooks/razorpay` | Razorpay webhook (`order.paid`, `payment.captured`), signed with `RAZORPAY_WEBHOOK_SECRET` |
 | GET | `/api/panchang?date=&latitude=&longitude=&timezone=` | Tithi, nakshatra, yoga, karana with end times; kalams |
 | POST | `/api/match` | `{boy, girl, method}`; each person is birth details or `{nakshatra, pada}` |
+
+## Paid PDF downloads
+The on-screen chart is free; the PDFs cost ₹99 (basic) and ₹249 (detailed), and a basic buyer can upgrade for the
+difference. There is no login: the buyer gives an e-mail, pays in Razorpay Checkout, and gets the PDF plus an e-mail with
+the PDF attached and a `/download/<token>` link that works for `ORDER_VALID_DAYS` (30). With payments enabled,
+`/api/chart/pdf` needs the order `token` and returns 402 without one, 403 if the order doesn't cover that chart or level.
+A purchase is tied to the chart's birth details (name, gender, date, time, place, ayanamsa); style and language can change.
+
+- Settings come from `backend/.env` (copy `backend/.env.example`). `PAYMENTS_ENABLED=false`, the default, keeps the PDFs free,
+  as in local development and the tests.
+- Razorpay: create test keys in the dashboard (Account & Settings → API Keys) and put them in `RAZORPAY_KEY_ID`/`SECRET`.
+  Add a webhook to `https://<host>/api/webhooks/razorpay` for `order.paid` and `payment.captured` with a secret in
+  `RAZORPAY_WEBHOOK_SECRET`. The webhook covers buyers who close the tab before Checkout returns. Locally, expose the
+  backend with `ngrok http 8000`. Test payments: UPI `success@razorpay` or Razorpay's test cards.
+- E-mail: any SMTP server (`SMTP_HOST`, port 587 STARTTLS or 465 SSL, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`);
+  `PUBLIC_BASE_URL` is the frontend URL used in the link. Without `SMTP_HOST` no e-mail is sent.
+- GST: prices are GST-inclusive. Set `SELLER_GSTIN` once registered and receipts show the GSTIN and the 18% breakdown;
+  otherwise they say no GST is charged.
+- Orders are kept in SQLite at `DB_PATH` (`backend/data/orders.db`, git-ignored). Back it up in production.
+- Razorpay requires Terms, Privacy, Refund and Contact pages: `frontend/src/pages/Policies.tsx` has placeholder text
+  and contact details to replace before going live.
 
 ## Languages
 English, Hindi and Tamil, chosen from the header (saved in the browser). The API keeps returning English names
