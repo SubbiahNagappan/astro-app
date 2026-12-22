@@ -1,10 +1,18 @@
 """Reference values computed with PyJHora (Lahiri) and checked by hand against classical rules.
 Chennai, 1996-12-07 10:34 IST."""
+import pytest
 from fastapi.testclient import TestClient
 
+from app.config import settings
 from app.main import app
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def free_pdfs(monkeypatch):
+    monkeypatch.setattr(settings, "payments_enabled", False)
+    monkeypatch.setattr(settings, "pdf_free", True)
 CHENNAI = {"latitude": 13.0878, "longitude": 80.2785, "timezone": "Asia/Kolkata", "place_name": "Chennai"}
 BIRTH = {"date": "1996-12-07", "time": "10:34", **CHENNAI}
 

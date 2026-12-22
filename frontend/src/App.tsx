@@ -54,7 +54,10 @@ export default function App() {
           <Link to="/refunds" className="hover:underline">{t('footer.refunds')}</Link>
           <Link to="/contact" className="hover:underline">{t('footer.contact')}</Link>
         </nav>
-        <p>{t('app.footer')}</p>
+        <p>
+          {t('app.footer')} ·{' '}
+          <a href="https://github.com/SubbiahNagappan/astro-app" target="_blank" rel="noreferrer" className="underline">{t('footer.source')}</a>
+        </p>
       </footer>
     </div>
   )

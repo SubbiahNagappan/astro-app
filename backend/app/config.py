@@ -20,6 +20,8 @@ def _flag(name: str) -> bool:
 @dataclass
 class Settings:
     payments_enabled: bool = field(default_factory=lambda: _flag("PAYMENTS_ENABLED"))
+    # Only matters while payments are off: without it the PDF endpoint refuses, so a config slip never gives PDFs away.
+    pdf_free: bool = field(default_factory=lambda: _flag("PDF_FREE"))
     razorpay_key_id: str = field(default_factory=lambda: _env("RAZORPAY_KEY_ID"))
     razorpay_key_secret: str = field(default_factory=lambda: _env("RAZORPAY_KEY_SECRET"))
     razorpay_webhook_secret: str = field(default_factory=lambda: _env("RAZORPAY_WEBHOOK_SECRET"))

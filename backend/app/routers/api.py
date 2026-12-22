@@ -23,7 +23,8 @@ def birth_chart(body: BirthInput) -> ChartResponse:
 
 @router.post("/chart/pdf", response_class=Response,
              responses={200: {"content": {"application/pdf": {}}, "description": "The birth chart as a PDF file"},
-                        402: {"description": "Payment required"}, 403: {"description": "Order does not cover this PDF"}})
+                        402: {"description": "Payment required"},
+                        403: {"description": "PDFs are unavailable, or the order does not cover this PDF"}})
 def birth_chart_pdf(body: ChartPdfInput) -> Response:
     if settings.payments_enabled:
         if not body.token:
@@ -33,6 +34,8 @@ def birth_chart_pdf(body: ChartPdfInput) -> Response:
             raise HTTPException(403, "This order is not paid or has expired")
         if not orders.entitles(order, body.birth, body.level):
             raise HTTPException(403, "This order does not cover this chart or report level")
+    elif not settings.pdf_free:
+        raise HTTPException(403, "PDF downloads are not available")
     return Response(content=pdf.render_chart_pdf(body), media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{pdf.pdf_filename(body)}"'})
 

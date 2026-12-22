@@ -4,7 +4,8 @@ import type { UiStrings } from './en'
 const ta: UiStrings = {
   'app.title': 'ஜோதிடம்',
   'app.language': 'மொழி',
-  'app.footer': 'நிராயன முறை, இயல்பாக லாகிரி அயனாம்சம் · கணிப்பு: PyJHora மற்றும் Swiss Ephemeris (AGPL-3.0)',
+  'app.footer': 'கணிப்பு: PyJHora மற்றும் Swiss Ephemeris',
+  'footer.source': 'மூலக் குறியீடு (AGPL-3.0)',
   'nav.chart': 'ஜாதகம்',
   'nav.panchang': 'பஞ்சாங்கம்',
   'nav.matching': 'திருமணப் பொருத்தம்',

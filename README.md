@@ -46,8 +46,8 @@ the PDF attached and a `/download/<token>` link that works for `ORDER_VALID_DAYS
 `/api/chart/pdf` needs the order `token` and returns 402 without one, 403 if the order doesn't cover that chart or level.
 A purchase is tied to the chart's birth details (name, gender, date, time, place, ayanamsa); style and language can change.
 
-- Settings come from `backend/.env` (copy `backend/.env.example`). `PAYMENTS_ENABLED=false`, the default, keeps the PDFs free,
-  as in local development and the tests.
+- Settings come from `backend/.env` (copy `backend/.env.example`). With `PAYMENTS_ENABLED=false`, the default, `/api/chart/pdf`
+  returns 403 unless `PDF_FREE=true` (for local development). `PDF_FREE` is ignored when payments are on.
 - Razorpay: create test keys in the dashboard (Account & Settings → API Keys) and put them in `RAZORPAY_KEY_ID`/`SECRET`.
   Add a webhook to `https://<host>/api/webhooks/razorpay` for `order.paid` and `payment.captured` with a secret in
   `RAZORPAY_WEBHOOK_SECRET`. The webhook covers buyers who close the tab before Checkout returns. Locally, expose the
@@ -92,8 +92,13 @@ certificates from Let's Encrypt automatically. The orders DB lives in `backend/d
 4. **Domain + HTTPS**: at your registrar add `A` records for `@` and `www` pointing to the static IP. When they resolve
    (`nslookup <domain>`), create `.env` next to `docker-compose.yml` with `SITE_ADDRESS=example.in, www.example.in`
    and run `docker compose up -d`. Caddy gets the certificates and redirects HTTP to HTTPS.
+   **Cloudflare DNS** (seyonastrology.com): create both records as **DNS only** (grey cloud) so Let's Encrypt reaches
+   Caddy directly, and wait for `docker compose logs web` to show "certificate obtained successfully" for both names.
+   To use the Cloudflare proxy (orange cloud) afterwards, first set SSL/TLS mode to **Full (strict)**, then switch
+   the records to Proxied. Never use "Flexible": Caddy's HTTP→HTTPS redirect then loops ("too many redirects").
+   Renewals still work through the proxy (HTTP-01 on port 80); if one ever fails, switch back to grey while it renews.
 5. **`backend/.env` on the server** (never committed): `PUBLIC_BASE_URL=https://<domain>`; keep `PAYMENTS_ENABLED=false`
-   for the free preview. For paid PDFs later: Razorpay keys, webhook `https://<domain>/api/webhooks/razorpay`, SMTP
+   and `PDF_FREE=false` for the free preview (no PDFs). For paid PDFs later: Razorpay keys, webhook `https://<domain>/api/webhooks/razorpay`, SMTP
    settings (see "Paid PDF downloads"). After editing it: `docker compose up -d`.
 6. **Backups**: `crontab -e` and add
    `15 3 * * * cd /home/ubuntu/astro-app && sh deploy/backup.sh >> backups/backup.log 2>&1`

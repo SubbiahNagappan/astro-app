@@ -3,7 +3,8 @@
 const en = {
   'app.title': 'Jyotish',
   'app.language': 'Language',
-  'app.footer': 'Sidereal, Lahiri ayanamsa by default · Calculations by PyJHora and Swiss Ephemeris (AGPL-3.0)',
+  'app.footer': 'Calculations: PyJHora & Swiss Ephemeris',
+  'footer.source': 'Source code (AGPL-3.0)',
   'nav.chart': 'Birth Chart',
   'nav.panchang': 'Panchang',
   'nav.matching': 'Matching',

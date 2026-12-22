@@ -4,7 +4,8 @@ import type { UiStrings } from './en'
 const hi: UiStrings = {
   'app.title': 'ज्योतिष',
   'app.language': 'भाषा',
-  'app.footer': 'निरयण, डिफ़ॉल्ट रूप से लाहिड़ी अयनांश · गणना: PyJHora और Swiss Ephemeris (AGPL-3.0)',
+  'app.footer': 'गणना: PyJHora और Swiss Ephemeris',
+  'footer.source': 'सोर्स कोड (AGPL-3.0)',
   'nav.chart': 'जन्म कुंडली',
   'nav.panchang': 'पंचांग',
   'nav.matching': 'कुंडली मिलान',

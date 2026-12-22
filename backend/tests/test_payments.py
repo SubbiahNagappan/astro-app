@@ -6,7 +6,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import settings
+from app.config import Settings, settings
 from app.main import app
 from app.services import mailer, orders
 
@@ -123,7 +123,26 @@ def test_gst_line(monkeypatch):
     assert "33ABCDE1234F1Z5" in line and "₹100.00" in line and "₹18.00" in line
 
 
-def test_payments_disabled_keeps_free_pdf(monkeypatch):
+def test_pdf_free_is_off_unless_set(monkeypatch):
+    monkeypatch.delenv("PDF_FREE", raising=False)
+    monkeypatch.delenv("PAYMENTS_ENABLED", raising=False)
+    s = Settings()
+    assert not s.pdf_free and not s.payments_enabled
+    monkeypatch.setenv("PDF_FREE", "true")
+    assert Settings().pdf_free
+
+
+def test_pdf_free_does_not_bypass_payment(monkeypatch):
+    monkeypatch.setattr(settings, "pdf_free", True)
+    assert pdf("basic").status_code == 402
+    assert pdf("basic", create()["token"]).status_code == 403
+
+
+def test_payments_disabled_refuses_pdf_unless_free(monkeypatch):
     monkeypatch.setattr(settings, "payments_enabled", False)
+    monkeypatch.setattr(settings, "pdf_free", False)
+    assert pdf("basic").status_code == 403
+    assert pdf("detailed").status_code == 403
+    monkeypatch.setattr(settings, "pdf_free", True)
     assert pdf("detailed").status_code == 200
     assert client.post("/api/orders", json={"birth": BIRTH, "level": "basic", "email": "a@example.com"}).status_code == 404
